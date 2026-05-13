@@ -172,7 +172,8 @@ function Bingo.StartGame( chatToUse )
 		Bingo.RegisterEvents()
 		Bingo.Print("Game started for "..chatToUse)
 		Bingo.QueueMessage( Bingo.startMessages, chatToUse )
-		Bingo.QueueMessage( "Match this pattern to win: "..Bingo.variants[Bingo_CurrentGame.variant].text )
+		Bingo.QueueMessage( "Match this pattern to win: "..Bingo_CurrentGame.variant )
+		Bingo.QueueMessage( Bingo.variants[Bingo_CurrentGame.variant].text )
 	else
 		Bingo.Print( "A game is already in progress." )
 	end

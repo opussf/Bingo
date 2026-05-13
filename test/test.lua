@@ -345,7 +345,7 @@ function test.test_windetect_playerHasNoCard()
 	assertIsNil( Bingo_CurrentGame.winner )  -- does not mark a winner
 	assertIsNil( Bingo_CurrentGame.endedAt ) -- does not end the game
 	assertIsNil( Bingo_CurrentGame.stopped ) -- does not stop the game
-	assertEquals( "Frank-NoCard does not have a card!", Bingo.messageQueue["say"].queue[7] )
+	assertEquals( "Frank-NoCard does not have a card!", Bingo.messageQueue["say"].queue[8] )
 end
 function test.test_resetGame()
 	Bingo.Command( "say" )
@@ -449,7 +449,7 @@ function test.test_windect_noBingo_wPenality_message()
 	Bingo_CurrentGame.lastBallAt = time()
 	test.setPicked({1,14,19,57})
 	Bingo.CHAT_MSG_( {}, "BINGO!", "Frank-Win" )
-	assertEquals( "Frank-Win has incurred a 21 second calling penality.", Bingo.messageQueue.say.queue[8] )
+	assertEquals( "Frank-Win has incurred a 21 second calling penality.", Bingo.messageQueue.say.queue[9] )
 end
 -- Variations
 function test.test_windetect_box()
