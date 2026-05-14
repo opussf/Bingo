@@ -81,7 +81,7 @@ Bingo.variants["flyswatter"] = {
 		8396775,  -- 4
 		16785383 }-- 5
     end,
-	text = "top left 3x3, All of I, and O",
+	text = "top left 3x3, All of I, and any O",
 }
 Bingo.variants["pyramid"] = {
 	func = function() return {
