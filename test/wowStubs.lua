@@ -1,7 +1,7 @@
 -----------------------------------------
 -- Author  :  Opussf
--- Date    :  April 22 2026
--- Revision:  9.7.1-14-g216a6b7
+-- Date    :  November 17 2026
+-- Revision:  9.7.1-19-gcae33a0
 -----------------------------------------
 -- These are functions from wow that have been needed by addons so far
 -- Not a complete list of the functions.
@@ -359,6 +359,7 @@ strlower = string.lower
 strlen = string.len
 time = os.time
 date = os.date
+GetTime = os.clock
 max = math.max
 min = math.min
 abs = math.abs
@@ -420,6 +421,8 @@ SOUNDKIT = {
 	ALARM_CLOCK_WARNING_1 = 18871,
 }
 
+StaticPopupDialogs = {}
+
 -- WOW's functions
 function getglobal( globalStr )
 	-- set the globals table to return what is needed from the 'globals'
@@ -478,6 +481,7 @@ Frame = {
 		["Show"] = function( self ) self.__isShown = true; end,
 		["IsVisible"] = function( self ) return( self.__isShown ) end,
 		["RegisterEvent"] = function(self, event) self.Events[event] = true; end,
+		["RegisterUnitEvent"] = function(self, event, target) self.Events[event] = true; end,
 		["SetPoint"] = function(self, ... ) table.insert( self.points, {...} ); end,
 		["UnregisterEvent"] = function(self, event) self.Events[event] = nil; end,
 		["GetName"] = function(self) return self.framename end,
@@ -641,6 +645,8 @@ function CreateFontString( name, ... )
 	FontString.text = ""
 	FontString["SetText"] = function(self,text) self.textValue=text; end
 	FontString["GetText"] = function(self) return(self.textValue); end
+	FontString["SetTextColor"] = function(self, r, g, b); end
+	FontString["SetShadowOffset"] = function(self, x, y); end
 	FontString.name=name
 	--print("FontString made?")
 	return FontString
@@ -691,8 +697,10 @@ function CreateEditBox( name, ... )
 end
 Button = {
 	["enabled"] = true,
+	["points"] = {},
 	["SetEnabled"] = function(self,enabled) self.enabled = enabled; end,
 	["IsEnabled"] = function(self) return self.enabled; end,
+	["SetPoint"] = function(self, ... ) table.insert( self.points, {...} ); end,
 }
 function CreateButton( name, ... )
 	me = {}
@@ -739,6 +747,7 @@ UIErrorsFrame={ ["AddMessage"] = function( self, msg )
 	end, }
 WeeklyRewardsFrame = CreateFrame()
 BankFrame = CreateFrame()
+Minimap = CreateFrame()
 
 -- stub some external API functions (try to keep alphabetical)
 function BuyMerchantItem( index, quantity )
@@ -1121,14 +1130,6 @@ function GetItemCount( itemID, includeBank, includeUses, includeReagentBank, inc
 	-- print( itemID, myInventory[itemID] )
 	return myInventory[itemID] or 0
 end
-function GetItemInfo( itemIn )
-	-- itemID is number, link or 'item:#####'
-	-- returns name, itemLink
-	local itemID = __getItemID( itemIn )
-	if Items[itemID] then
-		return Items[itemID].name, Items[itemID].link
-	end
-end
 function GetLocale()
 	return myLocale
 end
@@ -1473,6 +1474,9 @@ end
 function IsResting()
 	return true
 end
+function NotifyInspect( who )
+	-- not sure what to do here.  Does not seem to return a value
+end
 function NumTaxiNodes()
 	-- http://www.wowwiki.com/API_NumTaxiNodes
 	local count = 0
@@ -1754,6 +1758,10 @@ function UnitXP( who )
 end
 function UnitXPMax( who )
 	return 1000
+end
+function CanInspect( who )
+	-- @TODO: Write this to reference data in the Units structure
+	return true
 end
 ---------  C_WowTokenPublic
 C_WowTokenPublic = {}
@@ -2113,6 +2121,14 @@ end
 function C_Item.IsBound( itemLocation )
 	return false
 end
+function C_Item.GetItemInfo( itemIn )
+	-- itemID is number, link or 'item:#####'
+	-- returns name, itemLink
+	local itemID = __getItemID( itemIn )
+	if Items[itemID] then
+		return Items[itemID].name, Items[itemID].link
+	end
+end
 
 ----------
 -- Menu
@@ -2431,11 +2447,25 @@ end
 -- C_Map
 ----------
 C_Map = {}
+C_Map.playerPositions = {["player"] = {582, 0.51, 0.51}}  -- ["player"] = {mapID, x, y}
+function C_Map.GetXY(this)
+	return C_Map.x, C_Map.y
+end
+function C_Map.SetPlayerMapPosition(mapID, x, y, player)
+	C_Map.playerPositions[player] = {mapID, x, y}
+end
 function C_Map.GetBestMapForUnit( unitStr )
-	return 5
+	return 582
 end
 function C_Map.GetMapInfo( mapID )
 	return { mapID=5, name="map name", parentMapID=0, mapType=1, flags=2 }
+end
+function C_Map.GetPlayerMapPosition(mapID, player)
+	if C_Map.playerPositions[player] and C_Map.playerPositions[player][1] == mapID then
+		C_Map.x = C_Map.playerPositions[player][2]
+		C_Map.y = C_Map.playerPositions[player][3]
+		return C_Map
+	end
 end
 
 ----------
@@ -2482,6 +2512,75 @@ end
 function C_EncodingUtil.DecompressString( strIn, method )
 	-- decompresses.  Return the same string, for testing.
 	return strIn
+end
+
+--------
+-- Garrison Work Order info
+--------
+myLootItems = {
+	-- {}    -- table of guid, and int
+}
+function AddLootItems( id )
+	table.insert(myLootItems, {id, 1})
+end
+function GetNumLootItems()
+	-- returns integer
+	return #myLootItems
+end
+function GetLootSourceInfo( index )
+	-- returns: guid (str), quantity (int)
+	return myLootItems[index][1], myLootItems[index][2]
+end
+
+---------
+-- C_Garrison
+---------
+C_Garrison = {}
+function C_Garrison.MakeTestData( buildingName, plotID, shipments )
+	-- this is probably handled with a few other methods.
+	C_Garrison.plotID = plotID
+	C_Garrison.testData = {}
+	C_Garrison.testData[plotID] = {}
+	C_Garrison.testData[plotID].buildingName = buildingName
+	C_Garrison.testData[plotID].shipments = shipments -- { array of expire times }
+end
+function C_Garrison.GetOwnedBuildingInfoAbbrev( plotID )
+	-- returns ? (int), buildingName (str)
+	return 16, C_Garrison.testData[plotID].buildingName
+end
+function C_Garrison.GetNumPendingShipments()
+	-- returns numPending (int)
+	return #C_Garrison.testData[C_Garrison.plotID].shipments
+end
+function C_Garrison.GetShipmentItemInfo()
+	-- returns name, texture, quality, itemID, followerID, duraation
+	return "", 0, 0, 0, 0, 14400
+end
+function C_Garrison.GetPendingShipmentInfo( index )
+	-- returns
+	return "herbs", 263455, 1, 238763, "nil", 14400, C_Garrison.testData[C_Garrison.plotID].shipments[index]
+end
+
+--------
+-- C_HousingCatalog
+--------
+C_HousingCatalog = {}
+function C_HousingCatalog.GetCatalogEntryInfoByItem( itemID )
+end
+
+---------
+-- C_TransmogCollection
+---------
+C_TransmogCollection = {}
+function C_TransmogCollection.GetInspectItemTransmogInfoList()
+	-- @ToDo: Write this better.  Return an empty table for now
+	return {}
+end
+function C_TransmogCollection.GetCustomSetHyperlinkFromItemTransmogInfoList(targetMogList)
+	return "|c89abcdef|Hcustomset:blahblah|r"
+end
+function C_TransmogCollection.GetItemTransmogInfoListFromCustomSetHyperlink(mogLink)
+	return {}
 end
 
 --------
